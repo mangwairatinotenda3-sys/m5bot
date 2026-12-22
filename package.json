@@ -1,6 +1,6 @@
 {
   "name": "m5bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "M5 Bot - a multi-user WhatsApp bot",
   "type": "module",
   "main": "src/index.js",
@@ -14,7 +14,7 @@
     "pair": "node --disable-warning=ExperimentalWarning scripts/pair-cli.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "latest",
+    "@whiskeysockets/baileys": "7.3.0",
     "pino": "^9.5.0"
   }
 }
