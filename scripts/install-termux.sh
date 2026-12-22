@@ -17,8 +17,8 @@ echo "==> Updating Termux packages"
 pkg update -y
 pkg upgrade -y -o Dpkg::Options::="--force-confold"
 
-echo "==> Installing Node.js, git and openssl"
-pkg install -y nodejs-lts git openssl
+echo "==> Installing Node.js and git"
+pkg install -y nodejs-lts git
 
 if [ "${1:-}" = "--media" ]; then
   echo "==> Installing media tools"
@@ -40,7 +40,7 @@ echo "==> Preparing .env"
 [ -f .env ] || cp .env.example .env
 
 if ! grep -q '^SESSION_SECRET=.\+' .env; then
-  SECRET="$(openssl rand -hex 32)"
+  SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
   sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=${SECRET}|" .env
   echo "    Generated a new SESSION_SECRET. Back up your .env file."
 fi
