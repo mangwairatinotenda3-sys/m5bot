@@ -151,6 +151,23 @@ const q = {
   ),
   statDay: db.prepare('SELECT metric, value FROM daily_stats WHERE user_id = ? AND day = ?'),
 
+  groupSettingGet: db.prepare('SELECT value FROM group_settings WHERE user_id = ? AND group_jid = ? AND key = ?'),
+  groupSettingSave: db.prepare(
+    'INSERT INTO group_settings (user_id, group_jid, key, value) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, group_jid, key) DO UPDATE SET value = excluded.value',
+  ),
+  groupSettingDelete: db.prepare('DELETE FROM group_settings WHERE user_id = ? AND group_jid = ? AND key = ?'),
+
+  warnAdd: db.prepare('INSERT INTO warns (user_id, group_jid, member, reason, created_at) VALUES (?, ?, ?, ?, ?)'),
+  warnCount: db.prepare('SELECT COUNT(*) AS n FROM warns WHERE user_id = ? AND group_jid = ? AND member = ?'),
+  warnForMember: db.prepare(
+    'SELECT reason, created_at FROM warns WHERE user_id = ? AND group_jid = ? AND member = ? ORDER BY id',
+  ),
+  warnSummary: db.prepare(
+    'SELECT member, COUNT(*) AS n FROM warns WHERE user_id = ? AND group_jid = ? GROUP BY member ORDER BY n DESC, member',
+  ),
+  warnClearMember: db.prepare('DELETE FROM warns WHERE user_id = ? AND group_jid = ? AND member = ?'),
+  warnClearGroup: db.prepare('DELETE FROM warns WHERE user_id = ? AND group_jid = ?'),
+
   activityAdd: db.prepare('INSERT INTO activity (user_id, ts, kind, text) VALUES (?, ?, ?, ?)'),
   activityPrune: db.prepare(
     'DELETE FROM activity WHERE user_id = ? AND id <= (SELECT id FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET 100)',
@@ -219,6 +236,30 @@ export const settings = {
     }
     return out
   },
+}
+
+/** Per-group settings (antilink, welcome, muted members, ...). Values are stored as JSON. */
+export const groupSettings = {
+  get(userId, groupJid, key, fallback = null) {
+    const row = q.groupSettingGet.get(userId, groupJid, key)
+    if (!row) return fallback
+    try {
+      return JSON.parse(row.value)
+    } catch {
+      return fallback
+    }
+  },
+  set: (userId, groupJid, key, value) => void q.groupSettingSave.run(userId, groupJid, key, JSON.stringify(value)),
+  delete: (userId, groupJid, key) => void q.groupSettingDelete.run(userId, groupJid, key),
+}
+
+export const warns = {
+  add: (userId, groupJid, member, reason) => void q.warnAdd.run(userId, groupJid, member, reason || null, Date.now()),
+  count: (userId, groupJid, member) => q.warnCount.get(userId, groupJid, member).n,
+  forMember: (userId, groupJid, member) => q.warnForMember.all(userId, groupJid, member),
+  summary: (userId, groupJid) => q.warnSummary.all(userId, groupJid),
+  clearMember: (userId, groupJid, member) => Number(q.warnClearMember.run(userId, groupJid, member).changes),
+  clearGroup: (userId, groupJid) => Number(q.warnClearGroup.run(userId, groupJid).changes),
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
