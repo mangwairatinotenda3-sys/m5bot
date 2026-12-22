@@ -1,8 +1,8 @@
 import { normalizeMessageContent } from '@whiskeysockets/baileys'
 import { config } from '../config.js'
-import { activity, settings, stats, users } from '../db/index.js'
+import { activity, groupSettings, settings, stats, users } from '../db/index.js'
 import { createLogger } from '../utils/logger.js'
-import { getHooks, getPlugin } from './pluginLoader.js'
+import { getHooks, getParticipantHooks, getPlugin } from './pluginLoader.js'
 
 const log = createLogger('messages')
 
@@ -138,6 +138,9 @@ function buildContext({ sock, msg, content, userId, user, prefix }) {
 
     setting: (name, fallback = null) => settings.get(userId, name, fallback),
     setSetting: (name, value) => settings.set(userId, name, value),
+    /** Settings that belong to the current group (antilink, welcome, ...). */
+    groupSetting: (name, fallback = null) => groupSettings.get(userId, jid, name, fallback),
+    setGroupSetting: (name, value) => groupSettings.set(userId, jid, name, value),
 
     reply: (body, extra = {}) =>
       sock.sendMessage(jid, typeof body === 'string' ? { text: body, ...extra } : body, { quoted: msg }),
@@ -235,6 +238,45 @@ async function handleMessage({ sock, userId, msg }) {
   } catch (err) {
     log.error(`Command "${plugin.name}" failed for user ${userId}:`, err)
     await ctx.reply(`⚠️ *${prefix}${plugin.name}* ran into a problem. Please try again in a moment.`).catch(() => {})
+  }
+}
+
+/**
+ * Called when people join, leave, or are promoted/demoted in a group.
+ * Lets plugins react with onParticipants(ctx) (welcome and goodbye messages).
+ */
+export async function handleParticipants({ sock, userId, update }) {
+  const groupJid = update?.id
+  if (!groupJid) return
+  forgetGroup(sock, groupJid) // admin lists may have changed
+
+  const hooks = getParticipantHooks()
+  if (!hooks.length) return
+  const user = users.get(userId)
+  if (!user || user.banned) return
+
+  const toJid = (p) => stripDevice(typeof p === 'string' ? p : p?.id || p?.phoneNumber || p?.jid)
+  const ctx = {
+    sock,
+    user,
+    jid: groupJid,
+    isGroup: true,
+    action: update.action,
+    author: stripDevice(update.author),
+    participants: (update.participants ?? []).map(toJid).filter(Boolean),
+    botIds: [sock.user?.id, sock.user?.lid].filter(Boolean).map(userPart),
+    group: () => fetchGroup(sock, groupJid),
+    groupSetting: (name, fallback = null) => groupSettings.get(userId, groupJid, name, fallback),
+    send: (body, extra = {}) =>
+      sock.sendMessage(groupJid, typeof body === 'string' ? { text: body, ...extra } : body),
+  }
+
+  for (const plugin of hooks) {
+    try {
+      await plugin.onParticipants(ctx)
+    } catch (err) {
+      log.error(`Participant hook "${plugin.name}" failed:`, err)
+    }
   }
 }
 
