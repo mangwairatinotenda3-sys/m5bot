@@ -5,6 +5,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { createLogger } from '../utils/logger.js'
+import { forgetGroup, handleParticipants } from './messageHandler.js'
 import { useSqliteAuthState } from './authState.js'
 
 const log = createLogger('socket')
@@ -48,6 +49,14 @@ export async function createSocket(userId) {
 
   sock.ev.on('creds.update', () => {
     saveCreds().catch((err) => log.error(`Could not save credentials for user ${userId}:`, err))
+  })
+
+  // Group events: welcome/goodbye hooks, and keep the admin cache fresh.
+  sock.ev.on('group-participants.update', (update) => {
+    handleParticipants({ sock, userId, update }).catch((err) => log.error('Group update failed:', err))
+  })
+  sock.ev.on('groups.update', (updates) => {
+    for (const update of updates ?? []) if (update?.id) forgetGroup(sock, update.id)
   })
 
   return { sock, state }
