@@ -13,6 +13,7 @@ let version = 0
 let plugins = []
 let commands = new Map()
 let hooks = []
+let participantHooks = []
 
 function walk(dir) {
   const files = []
@@ -29,8 +30,12 @@ function normalize(raw, file) {
   if (typeof raw.name !== 'string' || !NAME_PATTERN.test(raw.name)) {
     throw new Error('"name" must be lowercase letters, digits, "-" or "_"')
   }
-  if (typeof raw.run !== 'function' && typeof raw.onMessage !== 'function') {
-    throw new Error('plugin needs a run(ctx) or onMessage(ctx) function')
+  if (
+    typeof raw.run !== 'function' &&
+    typeof raw.onMessage !== 'function' &&
+    typeof raw.onParticipants !== 'function'
+  ) {
+    throw new Error('plugin needs a run(ctx), onMessage(ctx) or onParticipants(ctx) function')
   }
 
   const aliases = (raw.aliases ?? []).map(String)
@@ -58,6 +63,7 @@ export async function loadPlugins() {
   const nextPlugins = []
   const nextCommands = new Map()
   const nextHooks = []
+  const nextParticipantHooks = []
 
   for (const file of walk(PLUGINS_DIR)) {
     const label = path.relative(PLUGINS_DIR, file)
@@ -72,6 +78,7 @@ export async function loadPlugins() {
         for (const n of names) nextCommands.set(n, plugin)
       }
       if (typeof plugin.onMessage === 'function') nextHooks.push(plugin)
+      if (typeof plugin.onParticipants === 'function') nextParticipantHooks.push(plugin)
       nextPlugins.push(plugin)
     } catch (err) {
       log.error(`Skipped plugin ${label}:`, err)
@@ -81,11 +88,13 @@ export async function loadPlugins() {
   plugins = nextPlugins
   commands = nextCommands
   hooks = nextHooks
+  participantHooks = nextParticipantHooks
   const commandCount = plugins.filter((p) => typeof p.run === 'function').length
-  log.info(`Loaded ${commandCount} commands and ${hooks.length} passive hooks`)
+  log.info(`Loaded ${commandCount} commands and ${hooks.length + participantHooks.length} passive hooks`)
   return commandCount
 }
 
 export const getPlugin = (nameOrAlias) => commands.get(nameOrAlias)
 export const getHooks = () => hooks
+export const getParticipantHooks = () => participantHooks
 export const listPlugins = () => plugins.filter((p) => typeof p.run === 'function')
