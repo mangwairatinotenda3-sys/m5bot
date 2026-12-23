@@ -62,7 +62,7 @@ export default {
     if (!p || !muted.includes(memberKey(p))) return
 
     if (await ctx.isBotAdmin()) {
-      await ctx.sock.sendMessage(ctx.jid, { delete: ctx.key })
+      await ctx.deleteMessage()
       return true
     }
   },
