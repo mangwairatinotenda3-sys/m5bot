@@ -12,8 +12,11 @@ const NAME_PATTERN = /^[a-z0-9_-]+$/
 let version = 0
 let plugins = []
 let commands = new Map()
-let hooks = []
-let participantHooks = []
+
+/** Passive hooks a plugin may export besides run(ctx). */
+const HOOK_KINDS = ['onMessage', 'onParticipants', 'onRevoke', 'onCall', 'onStatus']
+const emptyHooks = () => Object.fromEntries(HOOK_KINDS.map((kind) => [kind, []]))
+let hooks = emptyHooks()
 
 function walk(dir) {
   const files = []
@@ -30,12 +33,8 @@ function normalize(raw, file) {
   if (typeof raw.name !== 'string' || !NAME_PATTERN.test(raw.name)) {
     throw new Error('"name" must be lowercase letters, digits, "-" or "_"')
   }
-  if (
-    typeof raw.run !== 'function' &&
-    typeof raw.onMessage !== 'function' &&
-    typeof raw.onParticipants !== 'function'
-  ) {
-    throw new Error('plugin needs a run(ctx), onMessage(ctx) or onParticipants(ctx) function')
+  if (typeof raw.run !== 'function' && !HOOK_KINDS.some((kind) => typeof raw[kind] === 'function')) {
+    throw new Error(`plugin needs a run(ctx) function or one of: ${HOOK_KINDS.join(', ')}`)
   }
 
   const aliases = (raw.aliases ?? []).map(String)
@@ -62,8 +61,7 @@ export async function loadPlugins() {
   version += 1
   const nextPlugins = []
   const nextCommands = new Map()
-  const nextHooks = []
-  const nextParticipantHooks = []
+  const nextHooks = emptyHooks()
 
   for (const file of walk(PLUGINS_DIR)) {
     const label = path.relative(PLUGINS_DIR, file)
@@ -77,8 +75,9 @@ export async function loadPlugins() {
         if (clash) throw new Error(`command name "${clash}" is already used by another plugin`)
         for (const n of names) nextCommands.set(n, plugin)
       }
-      if (typeof plugin.onMessage === 'function') nextHooks.push(plugin)
-      if (typeof plugin.onParticipants === 'function') nextParticipantHooks.push(plugin)
+      for (const kind of HOOK_KINDS) {
+        if (typeof plugin[kind] === 'function') nextHooks[kind].push(plugin)
+      }
       nextPlugins.push(plugin)
     } catch (err) {
       log.error(`Skipped plugin ${label}:`, err)
@@ -88,13 +87,12 @@ export async function loadPlugins() {
   plugins = nextPlugins
   commands = nextCommands
   hooks = nextHooks
-  participantHooks = nextParticipantHooks
   const commandCount = plugins.filter((p) => typeof p.run === 'function').length
-  log.info(`Loaded ${commandCount} commands and ${hooks.length + participantHooks.length} passive hooks`)
+  const passiveCount = plugins.filter((p) => HOOK_KINDS.some((kind) => typeof p[kind] === 'function')).length
+  log.info(`Loaded ${commandCount} commands and ${passiveCount} passive hooks`)
   return commandCount
 }
 
 export const getPlugin = (nameOrAlias) => commands.get(nameOrAlias)
-export const getHooks = () => hooks
-export const getParticipantHooks = () => participantHooks
+export const getHooksFor = (kind) => hooks[kind] ?? []
 export const listPlugins = () => plugins.filter((p) => typeof p.run === 'function')
