@@ -5,7 +5,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { createLogger } from '../utils/logger.js'
-import { forgetGroup, handleParticipants } from './messageHandler.js'
+import { forgetGroup, handleCalls, handleParticipants, handleRevoke } from './messageHandler.js'
 import { useSqliteAuthState } from './authState.js'
 
 const log = createLogger('socket')
@@ -57,6 +57,27 @@ export async function createSocket(userId) {
   })
   sock.ev.on('groups.update', (updates) => {
     for (const update of updates ?? []) if (update?.id) forgetGroup(sock, update.id)
+  })
+
+  // Incoming calls (anticall).
+  sock.ev.on('call', (calls) => {
+    handleCalls({ sock, userId, calls }).catch((err) => log.error('Call handling failed:', err))
+  })
+
+  // "Deleted for everyone" can also arrive as a message update (anti-delete).
+  sock.ev.on('messages.update', (updates) => {
+    for (const u of updates ?? []) {
+      const stub = u?.update?.messageStubType
+      if ((stub === 1 || stub === 'REVOKE') && u.key && !u.key.fromMe) {
+        handleRevoke({
+          sock,
+          userId,
+          chat: u.key.remoteJid,
+          id: u.key.id,
+          participant: u.key.participant,
+        }).catch((err) => log.error('Delete handling failed:', err))
+      }
+    }
   })
 
   return { sock, state }
