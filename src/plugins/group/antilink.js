@@ -80,7 +80,7 @@ export default {
     const member = findParticipant(group, ctx.senderIds)
     if (!member || isAdminRole(member)) return
 
-    await ctx.sock.sendMessage(ctx.jid, { delete: ctx.key }).catch(() => {})
+    await ctx.deleteMessage().catch(() => {})
     const tag = mentionTag(member.id)
     const mentions = [member.id]
 
