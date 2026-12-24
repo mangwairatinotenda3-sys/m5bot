@@ -1,7 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # M5 Bot - one-command setup for Termux.
-# Usage:  bash scripts/install-termux.sh [--media]
-#   --media  also installs ffmpeg and libwebp (needed later for stickers/audio)
+# Usage:  bash scripts/install-termux.sh
 
 set -euo pipefail
 
@@ -17,13 +16,8 @@ echo "==> Updating Termux packages"
 pkg update -y
 pkg upgrade -y -o Dpkg::Options::="--force-confold"
 
-echo "==> Installing Node.js and git"
-pkg install -y nodejs-lts git
-
-if [ "${1:-}" = "--media" ]; then
-  echo "==> Installing media tools"
-  pkg install -y ffmpeg libwebp
-fi
+echo "==> Installing Node.js, git and ffmpeg (ffmpeg makes stickers and voice notes)"
+pkg install -y nodejs-lts git ffmpeg
 
 if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)'; then
   echo "Node $(node -v) is too old. M5 Bot needs Node 22.13 or newer."
