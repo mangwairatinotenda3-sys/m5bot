@@ -47,17 +47,17 @@ export default {
 
     if (ctx.args[0]) {
       const wanted = ctx.args[0].toLowerCase().replace(prefix, '')
-      const plugin = getPlugin(wanted)
-      if (plugin && canSee(plugin, ctx)) {
-        await ctx.reply(detail(plugin, prefix))
-        return
-      }
       if (byCategory.has(wanted)) {
         const list = byCategory.get(wanted).sort(byName)
         const lines = [heading(wanted, list.length)]
         for (const p of list) lines.push(`│ ◦ *${prefix}${p.name}*${p.description ? `\n│    ${p.description}` : ''}`)
         lines.push('╰──────────────', '', footer)
         await ctx.reply(lines.join('\n'))
+        return
+      }
+      const plugin = getPlugin(wanted)
+      if (plugin && canSee(plugin, ctx)) {
+        await ctx.reply(detail(plugin, prefix))
         return
       }
       await ctx.reply(`❌ I don't have a command or category called *${wanted}*.\nSend *${prefix}menu* to see the list.`)
