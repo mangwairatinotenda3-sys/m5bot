@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { DisconnectReason } from '@whiskeysockets/baileys'
 import { config } from '../config.js'
 import { activity, authStore, settings, users } from '../db/index.js'
+import { welcomePayload } from '../utils/branding.js'
 import { createLogger } from '../utils/logger.js'
 import { handleUpsert } from './messageHandler.js'
 import { createSocket } from './socket.js'
@@ -377,9 +378,7 @@ class SessionManager extends EventEmitter {
       const me = sock.user?.id?.replace(/:\d+(?=@)/, '')
       if (!me) return
       const prefix = settings.get(session.userId, 'prefix', config.prefix)
-      await sock.sendMessage(me, {
-        text: `✅ *${config.botName} is connected!*\n\nSend *${prefix}menu* in any chat to see what I can do.`,
-      })
+      await sock.sendMessage(me, welcomePayload(prefix))
     } catch (err) {
       log.warn('Could not send the welcome message:', err)
     }
