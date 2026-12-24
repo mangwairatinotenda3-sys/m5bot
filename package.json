@@ -1,6 +1,6 @@
 {
   "name": "m5bot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "M5 Bot - a multi-user WhatsApp bot",
   "type": "module",
   "main": "src/index.js",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.3.0",
-    "pino": "^9.5.0"
+    "pino": "^9.5.0",
+    "qrcode": "^1.5.4"
   }
 }
